@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { users, helpRequests } from '../utils/mockData';
-import { Mail, Award, Users, MessageSquare, ExternalLink, Edit2, Save, X } from 'lucide-react';
+import api from '../utils/api';
+import { Award, Users, MessageSquare, Edit2, Save, X } from 'lucide-react';
 import '../styles/people.css';
 
 export default function PeoplePage() {
@@ -8,26 +8,48 @@ export default function PeoplePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [editedUser, setEditedUser] = useState(null);
 
-  // Calculate user statistics
-  const getUserStats = (userId: string) => {
-    const userRequests = helpRequests.filter(r => r.userId === userId);
-    const userResponses = helpRequests.reduce((sum, req) => {
-      return sum + req.responses.filter(r => r.userId === userId).length;
-    }, 0);
-    
-    return {
-      requestsCreated: userRequests.length,
-      responsesGiven: userResponses,
-      completedTasks: userRequests.filter(r => r.status === 'completed').length
+  const [users, setUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<any>(null);
+  const [userRequests, setUserRequests] = useState<any[]>([]);
+
+  React.useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const data = await api.get('/users');
+        setUsers(data);
+      } catch (error) {
+        console.error('Failed to fetch users:', error);
+      } finally {
+        setLoading(false);
+      }
     };
-  };
+    fetchUsers();
+  }, []);
+
+  React.useEffect(() => {
+    if (selectedUser) {
+      const fetchUserDetails = async () => {
+        try {
+          const statsData = await api.get(`/users/${selectedUser.id}/stats`);
+          setStats(statsData);
+          const requestsData = await api.get(`/requests?userId=${selectedUser.id}`);
+          setUserRequests(requestsData);
+        } catch (error) {
+          console.error('Failed to fetch user details:', error);
+        }
+      };
+      fetchUserDetails();
+    }
+  }, [selectedUser]);
 
   const handleEdit = () => {
     setEditedUser({ ...selectedUser });
     setIsEditing(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    // In a real app, this would be an API call to update the user
     setSelectedUser(editedUser);
     setIsEditing(false);
   };
@@ -54,8 +76,9 @@ export default function PeoplePage() {
       <div className="people-content">
         {/* People Grid */}
         <div className="people-grid">
-          {users.map((user) => {
-            const stats = getUserStats(user.id);
+          {loading ? (
+            <div className="loading-spinner">Loading members...</div>
+          ) : users.map((user) => {
             return (
               <div 
                 key={user.id} 
@@ -69,19 +92,8 @@ export default function PeoplePage() {
                   <h3>{user.name}</h3>
                   <p className="person-email">{user.email}</p>
                 </div>
-                <div className="person-stats-mini">
-                  <div className="stat-mini">
-                    <span className="stat-icon">📋</span>
-                    <span>{stats.requestsCreated}</span>
-                  </div>
-                  <div className="stat-mini">
-                    <span className="stat-icon">💬</span>
-                    <span>{stats.responsesGiven}</span>
-                  </div>
-                  <div className="stat-mini">
-                    <span className="stat-icon">✓</span>
-                    <span>{stats.completedTasks}</span>
-                  </div>
+                <div className="person-type">
+                  {user.userType === 'worker' ? '👷 Skilled Worker' : '👤 Neighborhood Help'}
                 </div>
               </div>
             );
@@ -171,55 +183,47 @@ export default function PeoplePage() {
                   </button>
                 </div>
 
-                {(() => {
-                  const stats = getUserStats(selectedUser.id);
-                  const userRequests = helpRequests.filter(r => r.userId === selectedUser.id);
-                  
-                  return (
-                    <>
                       {/* Statistics Cards */}
-                      <div className="detail-stats">
-                        <div className="detail-stat">
-                          <Users size={20} />
-                          <div>
-                            <h4>Requests Created</h4>
-                            <p>{stats.requestsCreated}</p>
+                      {stats && (
+                        <div className="detail-stats">
+                          <div className="detail-stat">
+                            <Users size={20} />
+                            <div>
+                              <h4>Requests Created</h4>
+                              <p>{stats.requestsCreated}</p>
+                            </div>
+                          </div>
+                          <div className="detail-stat">
+                            <MessageSquare size={20} />
+                            <div>
+                              <h4>Responses Given</h4>
+                              <p>{stats.responsesGiven}</p>
+                            </div>
+                          </div>
+                          <div className="detail-stat">
+                            <Award size={20} />
+                            <div>
+                              <h4>Tasks Completed</h4>
+                              <p>{stats.completedTasks}</p>
+                            </div>
                           </div>
                         </div>
-                        <div className="detail-stat">
-                          <MessageSquare size={20} />
-                          <div>
-                            <h4>Responses Given</h4>
-                            <p>{stats.responsesGiven}</p>
-                          </div>
-                        </div>
-                        <div className="detail-stat">
-                          <Award size={20} />
-                          <div>
-                            <h4>Tasks Completed</h4>
-                            <p>{stats.completedTasks}</p>
-                          </div>
-                        </div>
-                      </div>
+                      )}
 
                       {/* User's Active Requests */}
                       {userRequests.length > 0 && (
                         <div className="detail-section">
-                          <h3>Active Requests</h3>
+                          <h3>Recent Activity</h3>
                           <div className="requests-list">
                             {userRequests.map((req) => (
                               <div key={req.id} className="request-item">
                                 <div className="request-info">
                                   <h4>{req.title}</h4>
                                   <p className="request-category">{req.category}</p>
-                                  <p className="request-description">{req.description.substring(0, 100)}...</p>
                                 </div>
                                 <div className="request-status">
                                   <span className={`status-badge ${req.status}`}>
-                                    {req.status.charAt(0).toUpperCase() + req.status.slice(1)}
-                                  </span>
-                                  <span className="request-date">
-                                    {new Date(req.createdAt).toLocaleDateString()}
+                                    {req.status}
                                   </span>
                                 </div>
                               </div>
@@ -227,39 +231,11 @@ export default function PeoplePage() {
                           </div>
                         </div>
                       )}
-
-                      {/* User's Responses */}
-                      {(() => {
-                        const userResponses = [];
-                        helpRequests.forEach(req => {
-                          req.responses.forEach(resp => {
-                            if (resp.userId === selectedUser.id) {
-                              userResponses.push({ ...resp, requestTitle: req.title });
-                            }
-                          });
-                        });
-                        
-                        return userResponses.length > 0 && (
-                          <div className="detail-section">
-                            <h3>Recent Responses</h3>
-                            <div className="responses-list">
-                              {userResponses.slice(0, 3).map((resp) => (
-                                <div key={resp.id} className="response-item">
-                                  <p className="response-message">"{resp.message}"</p>
-                                  <p className="response-request">For: {resp.requestTitle}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })()}
-                    </>
-                  );
-                })()}
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
-    );
-  }
+    </div>
+  );
+}

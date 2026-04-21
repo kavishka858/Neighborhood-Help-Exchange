@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircleIcon, AtSignIcon, LockIcon, UserIcon, BriefcaseIcon } from 'lucide-react';
 import { categories } from '../utils/mockData';
+import api from '../utils/api';
 const AuthPage = () => {
   const navigate = useNavigate();
   const [isLogin, setIsLogin] = useState(true);
@@ -115,22 +116,34 @@ const AuthPage = () => {
     setRegisterErrors(errors);
     return Object.keys(errors).length === 0;
   };
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (validateLoginForm()) {
-      // In a real app, this would make an API call to authenticate the user
-      console.log('Login form submitted:', loginForm);
-      // Simulate successful login
-      navigate('/');
+      try {
+        const data = await api.post('/auth/login', loginForm);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        localStorage.setItem('token', data.token);
+        navigate('/');
+      } catch (error) {
+        setLoginErrors({
+          email: 'Invalid email or password'
+        });
+      }
     }
   };
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (validateRegisterForm()) {
-      // In a real app, this would make an API call to register the user
-      console.log('Register form submitted:', registerForm);
-      // Simulate successful registration and login
-      navigate('/');
+      try {
+        const data = await api.post('/auth/register', registerForm);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        localStorage.setItem('token', data.token);
+        navigate('/');
+      } catch (error: any) {
+        setRegisterErrors({
+          email: error.message || 'Registration failed. Try again.'
+        });
+      }
     }
   };
   return <div className="bg-gray-50 min-h-screen w-full py-12">

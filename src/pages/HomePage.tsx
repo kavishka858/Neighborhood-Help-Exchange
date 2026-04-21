@@ -1,16 +1,40 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { helpRequests, categories } from '../utils/mockData';
+import { categories } from '../utils/mockData';
+import api from '../utils/api';
 import RequestCard from '../components/RequestCard';
 import { SearchIcon, FilterIcon, PlusIcon } from 'lucide-react';
 const HomePage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
-  const filteredRequests = helpRequests.filter(request => {
-    const matchesSearch = request.title.toLowerCase().includes(searchTerm.toLowerCase()) || request.description.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === '' || request.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
+  const [selectedType, setSelectedType] = useState('NEED'); // 'NEED' or 'OFFER'
+  const [selectedStatus, setSelectedStatus] = useState(''); // '', 'open', 'in-progress', 'completed'
+  const [requests, setRequests] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  React.useEffect(() => {
+    const fetchRequests = async () => {
+      setLoading(true);
+      try {
+        let endpoint = `/requests?type=${selectedType}&`;
+        if (selectedCategory) endpoint += `category=${selectedCategory}&`;
+        if (selectedStatus) endpoint += `status=${selectedStatus}&`;
+        if (searchTerm) endpoint += `search=${searchTerm}`;
+        const data = await api.get(endpoint);
+        setRequests(data);
+      } catch (error) {
+        console.error('Failed to fetch requests:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const timer = setTimeout(() => {
+      fetchRequests();
+    }, 300); // Debounce search
+
+    return () => clearTimeout(timer);
+  }, [searchTerm, selectedCategory, selectedType, selectedStatus]);
   return <div className="bg-gray-50 min-h-screen w-full">
       {/* Hero Section */}
       <section className="bg-indigo-700 text-white py-16">
@@ -32,7 +56,54 @@ const HomePage = () => {
       </section>
       {/* Main Content */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <h2 className="text-2xl font-bold mb-8">Recent Help Requests</h2>
+        {/* Type Filter Tabs */}
+        <div className="flex border-b mb-8">
+          <button 
+            onClick={() => setSelectedType('NEED')}
+            className={`px-8 py-4 font-bold text-lg border-b-4 transition-all ${selectedType === 'NEED' ? 'border-indigo-600 text-indigo-700 bg-indigo-50' : 'border-transparent text-gray-400 hover:text-gray-600'}`}
+          >
+            Neighbors Needing Help
+          </button>
+          <button 
+            onClick={() => setSelectedType('OFFER')}
+            className={`px-8 py-4 font-bold text-lg border-b-4 transition-all ${selectedType === 'OFFER' ? 'border-green-600 text-green-700 bg-green-50' : 'border-transparent text-gray-400 hover:text-gray-600'}`}
+          >
+            Service Offers
+          </button>
+        </div>
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <h2 className="text-2xl font-bold">
+            {selectedType === 'NEED' ? 'Recent Help Requests' : 'Available Services & Offers'}
+          </h2>
+          
+          <div className="flex gap-2">
+            <button 
+              onClick={() => setSelectedStatus('')}
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${selectedStatus === '' ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
+            >
+              All
+            </button>
+            <button 
+              onClick={() => setSelectedStatus('open')}
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${selectedStatus === 'open' ? 'bg-green-600 text-white shadow-md' : 'bg-white text-green-600 border border-green-200 hover:bg-green-50'}`}
+            >
+              Open
+            </button>
+            <button 
+              onClick={() => setSelectedStatus('in-progress')}
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${selectedStatus === 'in-progress' ? 'bg-blue-600 text-white shadow-md' : 'bg-white text-blue-600 border border-blue-200 hover:bg-blue-50'}`}
+            >
+              In Progress
+            </button>
+            <button 
+              onClick={() => setSelectedStatus('completed')}
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${selectedStatus === 'completed' ? 'bg-gray-600 text-white shadow-md' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'}`}
+            >
+              Completed
+            </button>
+          </div>
+        </div>
         {/* Search and Filter */}
         <div className="mb-8 flex flex-col md:flex-row gap-4">
           <div className="relative flex-grow">
@@ -50,8 +121,13 @@ const HomePage = () => {
           </div>
         </div>
         {/* Request Cards */}
-        {filteredRequests.length > 0 ? <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredRequests.map(request => <RequestCard key={request.id} request={request} />)}
+        {loading ? (
+          <div className="text-center py-12">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-700 mx-auto"></div>
+            <p className="mt-4 text-gray-500">Loading requests...</p>
+          </div>
+        ) : requests.length > 0 ? <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {requests.map(request => <RequestCard key={request.id} request={request} />)}
           </div> : <div className="text-center py-12">
             <p className="text-gray-500 text-lg">
               No help requests found matching your criteria.

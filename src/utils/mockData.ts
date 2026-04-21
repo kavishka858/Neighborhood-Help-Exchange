@@ -17,6 +17,7 @@ export interface HelpRequest {
   userId: string;
   user: User;
   createdAt: string;
+  type: 'NEED' | 'OFFER';
   status: 'open' | 'in-progress' | 'completed';
   responses: Response[];
 }

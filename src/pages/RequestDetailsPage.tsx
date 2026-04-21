@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { getRequestById, addResponse, users } from '../utils/mockData';
-import { ClockIcon, MapPinIcon, TagIcon, UserIcon, CheckCircleIcon, XCircleIcon, SendIcon, AlertCircleIcon } from 'lucide-react';
+import api from '../utils/api';
+import { ClockIcon, MapPinIcon, TagIcon, SendIcon, AlertCircleIcon, CheckCircle } from 'lucide-react';
 const RequestDetailsPage = () => {
   const {
     id
@@ -9,22 +9,37 @@ const RequestDetailsPage = () => {
     id: string;
   }>();
   const navigate = useNavigate();
-  const [request, setRequest] = useState(id ? getRequestById(id) : undefined);
+  const [request, setRequest] = useState<any>(null);
   const [responseText, setResponseText] = useState('');
   const [error, setError] = useState('');
-  // In a real app, this would come from authentication context
-  const currentUser = users[0];
-  useEffect(() => {
-    if (id) {
-      const foundRequest = getRequestById(id);
-      if (foundRequest) {
-        setRequest(foundRequest);
-      } else {
-        // Request not found, redirect to home
-        navigate('/');
-      }
+  const [loading, setLoading] = useState(true);
+
+  // Get current user from localStorage
+  const userStr = localStorage.getItem('user');
+  const currentUser = userStr ? JSON.parse(userStr) : null;
+
+  const fetchRequest = async () => {
+    if (!id) return;
+    setLoading(true);
+    try {
+      const data = await api.get(`/requests/${id}`);
+      setRequest(data);
+    } catch (error) {
+      console.error('Failed to fetch request:', error);
+    } finally {
+      setLoading(false);
     }
-  }, [id, navigate]);
+  };
+
+  useEffect(() => {
+    fetchRequest();
+  }, [id]);
+  if (loading) {
+    return <div className="flex justify-center items-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-700"></div>
+      </div>;
+  }
+
   if (!request) {
     return <div className="flex justify-center items-center h-64">
         <div className="text-center">
@@ -39,7 +54,11 @@ const RequestDetailsPage = () => {
         </div>
       </div>;
   }
-  const handleSubmitResponse = () => {
+  const handleSubmitResponse = async () => {
+    if (!currentUser) {
+      navigate('/auth');
+      return;
+    }
     if (!responseText.trim()) {
       setError('Please enter a message');
       return;
@@ -48,18 +67,33 @@ const RequestDetailsPage = () => {
       setError('Message is too short. Please provide more details.');
       return;
     }
-    // In a real app, this would make an API call
-    addResponse(request.id, {
-      requestId: request.id,
-      userId: currentUser.id,
-      user: currentUser,
-      message: responseText
-    });
-    // Update the local state to show the new response
-    setRequest(getRequestById(request.id));
-    // Clear the form
-    setResponseText('');
-    setError('');
+
+    try {
+      await api.post(`/requests/${request.id}/responses`, {
+        userId: currentUser.id,
+        message: responseText
+      });
+      // Refresh the request details to show the new response
+      fetchRequest();
+      // Clear the form
+      setResponseText('');
+      setError('');
+    } catch (error) {
+      console.error('Failed to post response:', error);
+      setError('Failed to send response. Please try again.');
+    }
+  };
+
+  const handleUpdateStatus = async (newStatus: string, responseId?: string) => {
+    try {
+      await api.patch(`/requests/${request.id}`, {
+        status: newStatus,
+        acceptedResponseId: responseId
+      });
+      fetchRequest();
+    } catch (error) {
+      console.error('Failed to update status:', error);
+    }
   };
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -68,7 +102,7 @@ const RequestDetailsPage = () => {
       minute: '2-digit'
     });
   };
-  const isOwner = request.userId === currentUser.id;
+  const isOwner = currentUser && request.userId === currentUser.id;
   const statusColors = {
     open: 'bg-green-100 text-green-800',
     'in-progress': 'bg-blue-100 text-blue-800',
@@ -90,9 +124,19 @@ const RequestDetailsPage = () => {
               <h1 className="text-2xl font-bold text-gray-900">
                 {request.title}
               </h1>
-              <span className={`px-3 py-1 rounded-full text-sm font-medium ${statusColors[request.status]}`}>
-                {request.status === 'in-progress' ? 'In Progress' : request.status.charAt(0).toUpperCase() + request.status.slice(1)}
-              </span>
+              <div className="flex flex-col items-end gap-2">
+                <span className={`px-3 py-1 rounded-full text-sm font-medium ${statusColors[request.status]}`}>
+                  {request.status === 'in-progress' ? 'In Progress' : request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                </span>
+                {isOwner && request.status === 'in-progress' && (
+                  <button 
+                    onClick={() => handleUpdateStatus('completed')}
+                    className="text-xs bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 transition-colors font-bold uppercase"
+                  >
+                    Mark as Completed
+                  </button>
+                )}
+              </div>
             </div>
             <p className="text-gray-700 mb-6 whitespace-pre-line">
               {request.description}
@@ -141,6 +185,24 @@ const RequestDetailsPage = () => {
                       <p className="text-gray-700 whitespace-pre-line">
                         {response.message}
                       </p>
+                      
+                      {isOwner && request.status === 'open' && (
+                        <div className="mt-4">
+                          <button 
+                            onClick={() => handleUpdateStatus('in-progress', response.id)}
+                            className="bg-indigo-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm"
+                          >
+                            Accept This Help
+                          </button>
+                        </div>
+                      )}
+
+                      {request.acceptedResponseId === response.id && (
+                        <div className="mt-4 bg-green-50 text-green-700 px-3 py-2 rounded-md border border-green-100 flex items-center text-sm font-bold">
+                          <CheckCircle className="h-4 w-4 mr-2" />
+                          Accepted Help
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>) : <div className="p-6 text-center text-gray-500">
@@ -148,23 +210,27 @@ const RequestDetailsPage = () => {
               </div>}
           </div>
         </div>
-        {/* Add response form */}
         <div className="bg-white rounded-lg shadow-md overflow-hidden">
           <div className="px-6 py-4 border-b">
-            <h2 className="text-lg font-semibold">Offer Your Help</h2>
+            <h2 className="text-lg font-semibold">
+              {isOwner ? 'Add a Comment / Update' : 'Offer Your Help'}
+            </h2>
           </div>
           <div className="p-6">
-            {isOwner ? <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4 mb-4">
-                <p className="text-yellow-800 flex items-center">
-                  <AlertCircleIcon className="h-5 w-5 mr-2" />
-                  This is your own request. You can't respond to it.
-                </p>
-              </div> : <>
+            {!currentUser ? (
+              <div className="bg-indigo-50 border border-indigo-200 rounded-md p-4 text-center">
+                <p className="text-indigo-800 mb-4">You need to be logged in to respond.</p>
+                <Link to="/auth" className="inline-block bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700">
+                  Login or Register
+                </Link>
+              </div>
+            ) : (
+              <>
                 <div className="mb-4">
                   <label htmlFor="response" className="block text-sm font-medium text-gray-700 mb-1">
-                    Your Message
+                    {isOwner ? 'Your Update' : 'Your Message'}
                   </label>
-                  <textarea id="response" rows={4} className={`w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${error ? 'border-red-500' : 'border-gray-300'}`} placeholder="Explain how you can help with this request..." value={responseText} onChange={e => {
+                  <textarea id="response" rows={4} className={`w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${error ? 'border-red-500' : 'border-gray-300'}`} placeholder={isOwner ? "Add more details or an update to your request..." : "Explain how you can help with this request..."} value={responseText} onChange={e => {
                 setResponseText(e.target.value);
                 if (error) setError('');
               }}></textarea>
@@ -176,10 +242,11 @@ const RequestDetailsPage = () => {
                 <div className="flex justify-end">
                   <button type="button" onClick={handleSubmitResponse} className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
                     <SendIcon className="h-4 w-4 mr-2" />
-                    Send Response
+                    {isOwner ? 'Post Update' : 'Send Response'}
                   </button>
                 </div>
-              </>}
+              </>
+            )}
           </div>
         </div>
       </div>

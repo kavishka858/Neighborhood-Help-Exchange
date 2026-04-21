@@ -21,16 +21,22 @@ const RequestCard: React.FC<RequestCardProps> = ({
     location,
     createdAt,
     status,
-    responses
+    responses,
+    type
   } = request;
   const formattedDate = new Date(createdAt).toLocaleDateString();
-  return <div className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
+  return <div className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow border-t-4 border-indigo-500">
       <div className="p-5">
         <div className="flex justify-between items-start">
           <h3 className="text-lg font-semibold text-gray-900 mb-1">{title}</h3>
-          <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusColors[status]}`}>
-            {status === 'in-progress' ? 'In Progress' : status.charAt(0).toUpperCase() + status.slice(1)}
-          </span>
+          <div className="flex flex-col items-end gap-2">
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${type === 'OFFER' ? 'bg-green-600 text-white' : 'bg-indigo-600 text-white'}`}>
+              {type === 'OFFER' ? 'Service Offer' : 'Help Request'}
+            </span>
+            <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusColors[status]}`}>
+              {status === 'in-progress' ? 'In Progress' : status.charAt(0).toUpperCase() + status.slice(1)}
+            </span>
+          </div>
         </div>
         <p className="text-gray-600 mb-4 line-clamp-2">{description}</p>
         <div className="flex flex-wrap gap-2 mb-4">

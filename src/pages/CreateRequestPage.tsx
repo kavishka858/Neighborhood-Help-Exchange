@@ -1,18 +1,31 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { categories, createRequest, users } from '../utils/mockData';
+import { categories } from '../utils/mockData';
+import api from '../utils/api';
 import { AlertCircleIcon } from 'lucide-react';
 const CreateRequestPage = () => {
   const navigate = useNavigate();
   // In a real app, this would come from authentication context
-  const currentUser = users[0];
+  // Get current user from localStorage
+  const userStr = localStorage.getItem('user');
+  const currentUser = userStr ? JSON.parse(userStr) : null;
+
+  React.useEffect(() => {
+    if (!currentUser) {
+      navigate('/auth');
+    }
+  }, [currentUser, navigate]);
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     category: '',
-    location: ''
+    location: '',
+    type: currentUser?.userType === 'worker' ? 'OFFER' : 'NEED'
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const {
       name,
@@ -30,6 +43,7 @@ const CreateRequestPage = () => {
       });
     }
   };
+
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
     if (!formData.title.trim()) {
@@ -49,26 +63,63 @@ const CreateRequestPage = () => {
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
-  const handleSubmit = (e: React.FormEvent) => {
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (validateForm()) {
-      // In a real app, this would make an API call
-      createRequest({
-        ...formData,
-        userId: currentUser.id,
-        user: currentUser,
-        status: 'open'
-      });
-      // Redirect to the home page or the new request's detail page
-      navigate('/');
-      // Show success message (in a real app, use a toast notification)
-      alert('Your help request has been created successfully!');
+    if (validateForm() && currentUser) {
+      setIsSubmitting(true);
+      try {
+        await api.post('/requests', {
+          ...formData,
+          userId: currentUser.id
+        });
+        navigate('/');
+      } catch (error) {
+        console.error('Failed to create request:', error);
+        setErrors({ submit: 'Failed to create request. Please try again.' });
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   };
   return <div className="bg-gray-50 min-h-screen w-full py-12">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-white rounded-lg shadow-md p-6 md:p-8">
-          <h1 className="text-2xl font-bold mb-6">Create a Help Request</h1>
+          <h1 className="text-2xl font-bold mb-6">Create a Post</h1>
+          
+          {/* Post Type Selection */}
+          <div className="mb-8 p-4 bg-indigo-50 rounded-lg border border-indigo-100">
+            <label className="block text-sm font-medium text-indigo-900 mb-3">
+              What kind of post is this?
+            </label>
+            <div className="grid grid-cols-2 gap-4">
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, type: 'NEED' })}
+                className={`py-3 px-4 rounded-md border-2 transition-all flex flex-col items-center ${
+                  formData.type === 'NEED'
+                    ? 'border-indigo-600 bg-white text-indigo-700 shadow-sm'
+                    : 'border-transparent bg-indigo-100/50 text-indigo-600 hover:bg-indigo-100'
+                }`}
+              >
+                <span className="font-bold text-lg">I Need Help</span>
+                <span className="text-xs opacity-70">Request assistance from neighbors</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, type: 'OFFER' })}
+                className={`py-3 px-4 rounded-md border-2 transition-all flex flex-col items-center ${
+                  formData.type === 'OFFER'
+                    ? 'border-green-600 bg-white text-green-700 shadow-sm'
+                    : 'border-transparent bg-green-100/50 text-green-600 hover:bg-green-100'
+                }`}
+              >
+                <span className="font-bold text-lg">I'm Offering Help</span>
+                <span className="text-xs opacity-70">Share your skills or services</span>
+              </button>
+            </div>
+          </div>
+
           <form onSubmit={handleSubmit}>
             <div className="mb-6">
               <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-1">
@@ -121,8 +172,9 @@ const CreateRequestPage = () => {
               <button type="button" onClick={() => navigate('/')} className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
                 Cancel
               </button>
-              <button type="submit" className="px-6 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                Create Request
+              {errors.submit && <p className="mb-4 text-sm text-red-600">{errors.submit}</p>}
+              <button type="submit" disabled={isSubmitting} className={`px-6 py-2 ${formData.type === 'OFFER' ? 'bg-green-600 hover:bg-green-700' : 'bg-indigo-600 hover:bg-indigo-700'} text-white rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                {isSubmitting ? 'Posting...' : `Post ${formData.type === 'OFFER' ? 'Service Offer' : 'Help Request'}`}
               </button>
             </div>
           </form>

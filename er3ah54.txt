@@ -1,0 +1,17 @@
+Based on the project structure and source code, this project is a Neighborhood Help Community web application built with React, TypeScript, and Vite.
+
+It is designed to facilitate mutual aid and support within a local community by allowing neighbors to request and offer assistance.
+
+Key Features:
+Help Requests: Users can create and post requests for assistance (e.g., borrowing tools, getting groceries, or local tasks).
+Request Dashboard: A central hub (Dashboard/Home) where community members can browse active requests and see what's happening in their area.
+User Profiles & Community Directory: A "People" page that likely showcases community members, fostering connections and trust.
+Personal Request Management: A dedicated "My Requests" section where users can track the status of assistance they've asked for.
+Authentication System: Full sign-in and sign-up functionality (AuthPage) to ensure a secure and verified community environment.
+Modern Design: The UI uses a premium aesthetic with TailwindCSS styling, featuring a clean and intuitive layout.
+Technology Stack:
+Frontend: React 18 with TypeScript.
+Routing: React Router for seamless navigation between pages.
+Styling: TailwindCSS for modern, responsive design.
+Build Tool: Vite for fast development and optimized builds.
+Icons: Lucide React for consistent and clean iconography.

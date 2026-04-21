@@ -1,14 +1,38 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getRequestsByUserId, users } from '../utils/mockData';
+import api from '../utils/api';
 import { InboxIcon, CheckCircleIcon, ClockIcon, PlusIcon, MessageCircleIcon, TrashIcon, PencilIcon } from 'lucide-react';
 const MyRequestsPage = () => {
-  // In a real app, this would come from authentication context
-  const currentUser = users[0];
-  // Get the current user's requests
-  const userRequests = getRequestsByUserId(currentUser.id);
-  // Filter states
+  // Get current user from localStorage
+  const userStr = localStorage.getItem('user');
+  const currentUser = userStr ? JSON.parse(userStr) : null;
+  const navigate = useNavigate();
+
+  const [userRequests, setUserRequests] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('all');
+
+  React.useEffect(() => {
+    if (!currentUser) {
+      navigate('/auth');
+      return;
+    }
+
+    const fetchUserRequests = async () => {
+      setLoading(true);
+      try {
+        const data = await api.get(`/requests?userId=${currentUser.id}`);
+        setUserRequests(data);
+      } catch (error) {
+        console.error('Failed to fetch user requests:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserRequests();
+  }, [currentUser, navigate]);
+
   const filteredRequests = activeFilter === 'all' ? userRequests : userRequests.filter(request => request.status === activeFilter);
   const requestCounts = {
     all: userRequests.length,
@@ -16,9 +40,9 @@ const MyRequestsPage = () => {
     'in-progress': userRequests.filter(r => r.status === 'in-progress').length,
     completed: userRequests.filter(r => r.status === 'completed').length
   };
-  const handleDeleteRequest = (id: string) => {
+  const handleDeleteRequest = async (id: string) => {
     // In a real app, this would make an API call to delete the request
-    alert(`Delete request ${id} (This would be implemented with a real API)`);
+    alert(`Delete functionality would be implemented here.`);
   };
   return <div className="bg-gray-50 min-h-screen w-full py-12">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -54,7 +78,12 @@ const MyRequestsPage = () => {
           </div>
         </div>
         {/* Requests list */}
-        {filteredRequests.length > 0 ? <div className="bg-white rounded-lg shadow overflow-hidden">
+        {loading ? (
+          <div className="text-center py-12">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-700 mx-auto"></div>
+            <p className="mt-4 text-gray-500">Loading your requests...</p>
+          </div>
+        ) : filteredRequests.length > 0 ? <div className="bg-white rounded-lg shadow overflow-hidden">
             <ul className="divide-y divide-gray-200">
               {filteredRequests.map(request => {
             const formattedDate = new Date(request.createdAt).toLocaleDateString();

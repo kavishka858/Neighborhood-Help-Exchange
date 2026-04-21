@@ -4,16 +4,24 @@ import { MenuIcon, XIcon, UserIcon, PlusIcon, HomeIcon, ListIcon, BarChart3, Use
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const navigate = useNavigate();
-  // Simulate authenticated state (would come from auth context in real app)
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  
+  // Get current user from localStorage
+  const userStr = localStorage.getItem('user');
+  const currentUser = userStr ? JSON.parse(userStr) : null;
+  const isAuthenticated = !!currentUser;
+
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
   };
+
   const handleLogin = () => {
     navigate('/auth');
   };
+
   const handleLogout = () => {
-    setIsAuthenticated(false);
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
+    navigate('/auth');
   };
   return <nav className="bg-indigo-600 text-white shadow-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

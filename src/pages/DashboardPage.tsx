@@ -1,26 +1,43 @@
-import React from 'react';
-import { helpRequests, users } from '../utils/mockData';
+import React, { useEffect, useState } from 'react';
+import api from '../utils/api';
 import { TrendingUp, Users, AlertCircle, CheckCircle } from 'lucide-react';
 import '../styles/dashboard.css';
 
 export default function DashboardPage() {
-  // Calculate statistics
-  const totalRequests = helpRequests.length;
-  const openRequests = helpRequests.filter(r => r.status === 'open').length;
-  const inProgressRequests = helpRequests.filter(r => r.status === 'in-progress').length;
-  const completedRequests = helpRequests.filter(r => r.status === 'completed').length;
-  const totalUsers = users.length;
-  const totalResponses = helpRequests.reduce((sum, req) => sum + req.responses.length, 0);
+  const [stats, setStats] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
-  // Category breakdown
-  const categoryBreakdown = helpRequests.reduce((acc: Record<string, number>, req) => {
-    acc[req.category] = (acc[req.category] || 0) + 1;
-    return acc;
-  }, {});
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const data = await api.get('/stats');
+        setStats(data);
+      } catch (error) {
+        console.error('Failed to fetch stats:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchStats();
+  }, []);
 
-  const topCategories = Object.entries(categoryBreakdown)
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 5);
+  if (loading || !stats) {
+    return (
+      <div className="dashboard-container flex justify-center items-center py-24">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-700"></div>
+      </div>
+    );
+  }
+
+  const {
+    totalUsers,
+    totalRequests,
+    openRequests,
+    inProgressRequests,
+    completedRequests,
+    totalResponses,
+    categoryBreakdown
+  } = stats;
 
   return (
     <div className="dashboard-container">
@@ -117,12 +134,13 @@ export default function DashboardPage() {
         <div className="dashboard-card">
           <h2>Top Request Categories</h2>
           <div className="categories-list">
-            {topCategories.map(([category, count]) => (
-              <div key={category} className="category-item">
-                <span className="category-name">{category}</span>
-                <span className="category-count">{count}</span>
+            {categoryBreakdown.slice(0, 5).map((cat: any) => (
+              <div key={cat.name} className="category-item">
+                <span className="category-name">{cat.name}</span>
+                <span className="category-count">{cat.count}</span>
               </div>
             ))}
+            {categoryBreakdown.length === 0 && <p className="text-gray-500 italic">No data available</p>}
           </div>
         </div>
       </div>
@@ -137,18 +155,18 @@ export default function DashboardPage() {
             <span className="engagement-desc">Community interactions</span>
           </div>
           <div className="engagement-item">
-            <h4>Avg Responses per Request</h4>
-            <p className="engagement-value">{(totalResponses / totalRequests).toFixed(1)}</p>
+            <h4>Avg Responses / Request</h4>
+            <p className="engagement-value">{totalRequests > 0 ? (totalResponses / totalRequests).toFixed(1) : 0}</p>
             <span className="engagement-desc">Community engagement</span>
           </div>
           <div className="engagement-item">
             <h4>Response Rate</h4>
-            <p className="engagement-value">{((totalResponses / totalRequests) * 100).toFixed(0)}%</p>
+            <p className="engagement-value">{totalRequests > 0 ? ((totalResponses / totalRequests) * 100).toFixed(0) : 0}%</p>
             <span className="engagement-desc">Of requests have responses</span>
           </div>
           <div className="engagement-item">
             <h4>Completion Rate</h4>
-            <p className="engagement-value">{((completedRequests / totalRequests) * 100).toFixed(0)}%</p>
+            <p className="engagement-value">{totalRequests > 0 ? ((completedRequests / totalRequests) * 100).toFixed(0) : 0}%</p>
             <span className="engagement-desc">Of requests completed</span>
           </div>
         </div>
